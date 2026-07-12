@@ -280,7 +280,7 @@ function initDockMagnification() {
     items.forEach(wrapper => {
       if (!wrapper.querySelector('.dock-tooltip')) {
         const iconEl = wrapper.querySelector('.dock-item');
-        const tooltipText = iconEl ? (iconEl.getAttribute('alt') || wrapper.dataset.app) : wrapper.dataset.app;
+        const tooltipText = iconEl ? (iconEl.getAttribute('alt') || wrapper.dataset.app || 'App') : (wrapper.dataset.app || 'App');
         const tooltip = document.createElement('div');
         tooltip.className = 'dock-tooltip';
         tooltip.textContent = tooltipText;
@@ -290,39 +290,28 @@ function initDockMagnification() {
 
     const mouseX = e.clientX;
     const itemsArray = Array.from(items);
-    const totalItems = itemsArray.length;
     
-    // Deterministically calculate unscaled base layout to prevent animation feedback loops
-    // padding-left: 12px, padding-right: 12px = 24
-    const baseDockWidth = 24 + (totalItems * 40) + Math.max(0, totalItems - 1) * 10;
-    const baseDockLeft = (window.innerWidth - baseDockWidth) / 2;
-
-    itemsArray.forEach((wrapper, index) => {
+    itemsArray.forEach((wrapper) => {
       const icon = wrapper.querySelector('.dock-item');
       if (!icon) return;
       
-      // Calculate absolute deterministic center of this icon
-      const iconCenter = baseDockLeft + 12 + (index * 50) + 20;
+      const rect = wrapper.getBoundingClientRect();
+      const iconCenter = rect.left + rect.width / 2;
       
-      // Calculate distance between mouse and virtual base center
       const dist = Math.abs(mouseX - iconCenter);
       
-      // Tighter range so only the hovered and immediate neighbors magnify heavily
       const maxDistance = 96;
       let scale = 1.0;
 
       if (dist < maxDistance) {
         const ratio = (maxDistance - dist) / maxDistance;
-        // Sharper curve keeps neighbors medium-small while hovered icon peaks high
         scale = 1.0 + Math.pow(ratio, 1.5) * 0.9;
       }
 
       icon.style.width = `${scale * 40}px`;
       icon.style.height = `${scale * 40}px`;
-      // Push up smoothly so they pop out of the glass
       icon.style.transform = `translateY(${-((scale - 1.0) * 16)}px)`;
       
-      // Adjust margin to push neighboring items smoothly
       const margin = (scale - 1.0) * 12;
       wrapper.style.margin = `0 ${margin}px`;
     });
@@ -353,38 +342,32 @@ function initDockAutoHide() {
 
   function showDock() {
     dockContainer.classList.remove('dock-hidden');
-    resetHideTimer();
+    clearTimeout(hideTimeout);
   }
 
   function hideDock() {
     dockContainer.classList.add('dock-hidden');
   }
 
-  function resetHideTimer() {
-    clearTimeout(hideTimeout);
-    hideTimeout = setTimeout(hideDock, 10000); // 10 seconds idle
-  }
-
-  // Reveal dock if mouse moves to bottom 50px of screen
+  // Reveal dock if mouse moves to bottom 100px of screen
   document.addEventListener('pointermove', (e) => {
-    if (e.clientY > window.innerHeight - 50) {
+    if (e.clientY > window.innerHeight - 100) {
       showDock();
     } else {
-      resetHideTimer(); // Just moving around resets timer too
+      // Hide quickly if we are not at the bottom
+      clearTimeout(hideTimeout);
+      hideTimeout = setTimeout(hideDock, 600); // 0.6 seconds idle outside
     }
   });
 
-  // If hovering the dock itself, definitely keep it open
   dockContainer.addEventListener('pointerenter', () => {
     clearTimeout(hideTimeout);
   });
   
   dockContainer.addEventListener('pointerleave', () => {
-    resetHideTimer();
+    clearTimeout(hideTimeout);
+    hideTimeout = setTimeout(hideDock, 600);
   });
-
-  // Start timer initially
-  resetHideTimer();
 }
 
 // ==========================================

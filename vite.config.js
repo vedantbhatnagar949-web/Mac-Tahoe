@@ -258,11 +258,19 @@ export default defineConfig({
                               try {
                                 var resolvedUrl = new URL(href, originalUrl).href;
                                 
-                                // Extract destination URL from DuckDuckGo's redirect parameters (prevents 400 Bad Request blockers)
+                                // Extract destination URL from DuckDuckGo's redirect parameters
                                 var urlObj = new URL(resolvedUrl);
                                 var uddg = urlObj.searchParams.get('uddg');
                                 if (uddg) {
                                   resolvedUrl = uddg;
+                                }
+
+                                // Extract destination URL from Google's redirect parameters
+                                if (urlObj.hostname.includes('google.') && urlObj.pathname === '/url') {
+                                  var gUrl = urlObj.searchParams.get('q') || urlObj.searchParams.get('url');
+                                  if (gUrl) {
+                                    resolvedUrl = gUrl;
+                                  }
                                 }
                                 
                                 window.location.href = window.location.origin + '/api/proxy?url=' + encodeURIComponent(resolvedUrl);

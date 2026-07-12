@@ -38,6 +38,29 @@ function bindDesktopIconListeners() {
       } else if (path && type === 'file') {
         const node = getNodeByPath(['~', ...path.split('/')]);
         if (node) {
+          if (path.toLowerCase().endsWith('.url')) {
+            const urlMatch = node.content.match(/URL=(.+)/);
+            if (urlMatch && urlMatch[1]) {
+              const url = urlMatch[1].trim();
+              if (window.createWindow && window.appHTMLRegistry && window.appHTMLRegistry.safari) {
+                // Open Safari Window
+                window.createWindow('safari', 'Safari', window.appHTMLRegistry.safari, { width: 900, height: 600 });
+                // Automatically navigate to the shortcut URL
+                setTimeout(() => {
+                  const activeSafari = document.querySelector('.window[data-id^="safari"] #safari-address-input');
+                  const reloadBtn = document.querySelector('.window[data-id^="safari"] #safari-reload-btn');
+                  if (activeSafari && reloadBtn) {
+                    activeSafari.value = url;
+                    reloadBtn.click();
+                  }
+                }, 100);
+              } else {
+                window.open(url, '_blank');
+              }
+            }
+            return;
+          }
+
           const viewerId = `viewer-${Date.now()}`;
           const isImage = node.content.startsWith('data:image/') || path.toLowerCase().endsWith('.png');
           
@@ -96,9 +119,9 @@ export function renderDesktopIcons() {
   container.innerHTML = '';
 
   const defaultLaunchers = [
-    { appId: 'finder', name: 'Macintosh HD', src: 'assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/devices/Mac Drive.ico' },
-    { appId: 'terminal', name: 'Terminal', src: 'assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/apps/terminal.ico' },
-    { appId: 'notes', name: 'Notes', src: 'assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/apps/accessories-text-editor.ico' }
+    { appId: 'finder', name: 'Macintosh HD', src: 'assets/icons/Extra Resources Package/Icons Pack/devices/Mac Drive.ico' },
+    { appId: 'terminal', name: 'Terminal', src: 'assets/icons/Extra Resources Package/Icons Pack/apps/terminal.ico' },
+    { appId: 'notes', name: 'Notes', src: 'assets/icons/Extra Resources Package/Icons Pack/apps/accessories-text-editor.ico' }
   ];
 
   defaultLaunchers.forEach(item => {
@@ -123,14 +146,14 @@ export function renderDesktopIcons() {
         if (name === 'Welcome.txt' || name === 'System_Specs.txt' || name === 'Todo.txt' || name === 'Developer_Readme.md') return;
 
         const lowerName = name.toLowerCase();
-        let iconSrc = 'assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/mimes/text-x-generic.ico';
+        let iconSrc = 'assets/icons/Extra Resources Package/Icons Pack/mimes/text-x-generic.ico';
         
         if (lowerName.endsWith('.png') || lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg') || lowerName.endsWith('.gif') || lowerName.endsWith('.ico') || lowerName.endsWith('.webp') || lowerName.endsWith('.bmp') || lowerName.endsWith('.svg')) {
-          iconSrc = 'assets/macOS 26 Tahoe Icons Resources/Variations/macOS 26 Library default/Photos@4x 1.ico';
+          iconSrc = 'assets/icons/Variations/macOS 26 Library default/Photos@4x 1.ico';
         } else if (lowerName.endsWith('.pdf')) {
-          iconSrc = 'assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/mimes/application-pdf.ico';
+          iconSrc = 'assets/icons/Extra Resources Package/Icons Pack/mimes/application-pdf.ico';
         } else if (lowerName.endsWith('.dmg') || lowerName.endsWith('.exe') || lowerName.endsWith('.pkg') || lowerName.endsWith('.msi')) {
-          iconSrc = 'assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/apps/utilities-terminal.ico';
+          iconSrc = 'assets/icons/Extra Resources Package/Icons Pack/apps/utilities-terminal.ico';
         }
 
         const fileHTML = `
@@ -150,8 +173,8 @@ export function renderDesktopIcons() {
         Object.entries(desktopNode.children).forEach(([name, node]) => {
           const isFile = node.type === 'file';
           const folderColor = localStorage.getItem('folderColor') || 'color-blue';
-          const folderIcon = `assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/Folders Colors/${folderColor}/folder.ico`;
-          const fileIcon = 'assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/mimes/text-x-generic.ico';
+          const folderIcon = `assets/icons/Extra Resources Package/Icons Pack/Folders Colors/${folderColor}/folder.ico`;
+          const fileIcon = 'assets/icons/Extra Resources Package/Icons Pack/mimes/text-x-generic.ico';
           const iconSrc = isFile ? fileIcon : folderIcon;
 
           const fileHTML = `
@@ -181,9 +204,35 @@ export function initContextMenu() {
     renderDesktopIcons();
   });
 
-  // 1. Right Click Event on Desktop Workspace
+  let rightClickedIcon = null;
+
   workspace.addEventListener('contextmenu', (e) => {
-    // Only trigger if clicking directly on the workspace or on desktop-icons container
+    const iconEl = e.target.closest('.desktop-icon');
+    const appMenu = document.getElementById('app-context-menu');
+    
+    // Close other menus
+    menu.classList.remove('show');
+    if (appMenu) appMenu.classList.remove('show');
+    
+    if (iconEl) {
+      e.preventDefault();
+      rightClickedIcon = iconEl;
+      
+      if (!appMenu) return;
+      const menuWidth = 150;
+      const menuHeight = 120;
+      let posX = e.clientX;
+      let posY = e.clientY;
+      if (posX + menuWidth > window.innerWidth) posX = window.innerWidth - menuWidth - 10;
+      if (posY + menuHeight > window.innerHeight) posY = window.innerHeight - menuHeight - 10;
+      
+      appMenu.style.left = `${posX}px`;
+      appMenu.style.top = `${posY}px`;
+      appMenu.classList.remove('hidden');
+      appMenu.classList.add('show');
+      return;
+    }
+
     const isTargetWorkspace = e.target === workspace || 
                               e.target.classList.contains('desktop-icons') || 
                               e.target.id === 'desktop-bg';
@@ -214,12 +263,58 @@ export function initContextMenu() {
   // Hide context menu on left click anywhere
   document.addEventListener('click', () => {
     menu.classList.remove('show');
+    const appMenu = document.getElementById('app-context-menu');
+    if (appMenu) {
+      appMenu.classList.remove('show');
+      appMenu.classList.add('hidden');
+    }
   });
 
-  // Prevent right-click inside the context menu itself
-  menu.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-  });
+  // Prevent right-click inside the context menus
+  menu.addEventListener('contextmenu', (e) => e.preventDefault());
+  const appMenu = document.getElementById('app-context-menu');
+  if (appMenu) appMenu.addEventListener('contextmenu', (e) => e.preventDefault());
+  
+  // App context menu actions
+  if (appMenu) {
+    document.getElementById('app-ctx-open')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      appMenu.classList.remove('show');
+      appMenu.classList.add('hidden');
+      if (rightClickedIcon) {
+        // Trigger double click event on the icon
+        const dblClickEvent = new MouseEvent('dblclick', { bubbles: true, cancelable: true });
+        rightClickedIcon.dispatchEvent(dblClickEvent);
+      }
+    });
+
+    document.getElementById('app-ctx-delete')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      appMenu.classList.remove('show');
+      appMenu.classList.add('hidden');
+      if (rightClickedIcon) {
+        const fileName = rightClickedIcon.getAttribute('data-real-file');
+        if (fileName) {
+          fetch('/api/delete-file', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: fileName })
+          }).then(() => {
+            rightClickedIcon.remove();
+          }).catch(console.error);
+        } else {
+          rightClickedIcon.remove();
+        }
+      }
+    });
+
+    document.getElementById('app-ctx-ok')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      appMenu.classList.remove('show');
+      appMenu.classList.add('hidden');
+      console.log('OK clicked on app icon');
+    });
+  }
 
   // Bind Menu Options
   const btnNewFolder = document.getElementById('ctx-new-folder');

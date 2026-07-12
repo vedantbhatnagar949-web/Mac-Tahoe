@@ -578,20 +578,20 @@ function bindFinder(win) {
 
       const isFile = type === 'file';
       const folderColor = localStorage.getItem('folderColor') || 'color-blue';
-      const folderIconPath = `assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/Folders Colors/${folderColor}/folder.ico`;
+      const folderIconPath = `assets/icons/Extra Resources Package/Icons Pack/Folders Colors/${folderColor}/folder.ico`;
       
       // Determine file icon based on file type
       const lowerName = name.toLowerCase();
-      let fileIconPath = 'assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/mimes/text-x-generic.ico';
+      let fileIconPath = 'assets/icons/Extra Resources Package/Icons Pack/mimes/text-x-generic.ico';
       
       if (lowerName.endsWith('.png') || lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg') || lowerName.endsWith('.gif') || lowerName.endsWith('.ico') || lowerName.endsWith('.webp') || lowerName.endsWith('.bmp') || lowerName.endsWith('.svg')) {
-         fileIconPath = 'assets/macOS 26 Tahoe Icons Resources/Variations/macOS 26 Library default/Photos@4x 1.ico';
+         fileIconPath = 'assets/icons/Variations/macOS 26 Library default/Photos@4x 1.ico';
       } else if (lowerName.endsWith('.pdf')) {
-         fileIconPath = 'assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/mimes/application-pdf.ico';
+         fileIconPath = 'assets/icons/Extra Resources Package/Icons Pack/mimes/application-pdf.ico';
       } else if (lowerName.endsWith('.dmg') || lowerName.endsWith('.exe') || lowerName.endsWith('.pkg') || lowerName.endsWith('.msi')) {
-         fileIconPath = 'assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/apps/utilities-terminal.ico';
+         fileIconPath = 'assets/icons/Extra Resources Package/Icons Pack/apps/utilities-terminal.ico';
       } else if (lowerName.endsWith('.txt') || lowerName.endsWith('.md')) {
-         fileIconPath = 'assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/apps/accessories-text-editor.ico';
+         fileIconPath = 'assets/icons/Extra Resources Package/Icons Pack/apps/accessories-text-editor.ico';
       }
 
       const iconPath = isFile ? fileIconPath : folderIconPath;
@@ -922,6 +922,8 @@ function bindSafari(win) {
       'chatgpt': 'https://chat.openai.com',
       'chat gpt': 'https://chat.openai.com',
       'google': 'https://www.google.com',
+      'deadshot': 'https://deadshot.io',
+      'deadshot.io': 'https://deadshot.io',
     };
 
     const lowerInput = cleanUrl.toLowerCase();
@@ -931,18 +933,21 @@ function bindSafari(win) {
       if (cleanUrl.includes('.') && !cleanUrl.includes(' ')) {
         cleanUrl = 'https://' + cleanUrl;
       } else {
-        cleanUrl = 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(cleanUrl);
+        cleanUrl = 'https://www.google.com/search?igu=1&q=' + encodeURIComponent(cleanUrl);
       }
     }
 
-    if (cleanUrl.includes('accounts.google.com') || cleanUrl.includes('google.com/accounts') || cleanUrl.includes('accounts.google.co.in')) {
+    const externalDomains = ['accounts.google.com', 'google.com/accounts', 'accounts.google.co.in'];
+    const needsExternal = externalDomains.some(domain => cleanUrl.includes(domain));
+
+    if (needsExternal) {
       window.open(cleanUrl, '_blank');
       container.innerHTML = `
         <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; font-family:var(--font-body); padding:20px; text-align:center; color:var(--text-primary); background:var(--bg-primary);">
           <div class="siri-icon-orb" style="width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #ff69b4, #8a2be2 50%, #00ffff 80%); box-shadow: 0 0 16px rgba(138, 43, 226, 0.6), inset -1.5px -1.5px 4px rgba(0,0,0,0.4); animation: siri-glow-pulse 2s infinite ease-in-out; margin-bottom:16px;"></div>
-          <h3 style="margin: 0 0 8px 0; font-weight:600; font-size:15px; color:var(--text-primary);">Google Sign-In Opened Externally</h3>
-          <p style="font-size:12px; opacity:0.8; max-width:400px; line-height:1.5; margin: 0 0 16px 0; color:var(--text-secondary);">To bypass strict iframe restrictions (Clickjacking security), Google Sign-In has been opened in a secure, new browser tab.</p>
-          <button id="safari-reopen-login" style="background:#0071e3; color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:600; font-size:12px; cursor:pointer; outline:none; transition: background 0.2s;">Re-open Sign-In Tab</button>
+          <h3 style="margin: 0 0 8px 0; font-weight:600; font-size:15px; color:var(--text-primary);">Opened Externally</h3>
+          <p style="font-size:12px; opacity:0.8; max-width:400px; line-height:1.5; margin: 0 0 16px 0; color:var(--text-secondary);">To bypass strict iframe restrictions (Clickjacking security), this site has been opened in a secure, new browser tab.</p>
+          <button id="safari-reopen-login" style="background:#0071e3; color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:600; font-size:12px; cursor:pointer; outline:none; transition: background 0.2s;">Re-open Tab</button>
         </div>
       `;
       if (window.lucide) window.lucide.createIcons();
@@ -1002,10 +1007,14 @@ function bindSafari(win) {
         setTimeout(() => loadLine.remove(), 200);
       }
 
+      // Bypass proxy for games like deadshot.io which fail to load when origin is altered
+      const useProxy = !cleanUrl.includes('deadshot.io');
+      const frameSrc = useProxy ? '/api/proxy?url=' + encodeURIComponent(cleanUrl) : cleanUrl;
+
       // Render native iframe (safely sandboxed without allow-top-navigation to prevent parent page hijacking)
       // Route through our custom server-side bypass proxy to strip X-Frame-Options/CSP blocking headers
       container.innerHTML = `
-        <iframe id="safari-real-frame" style="width:100%; height:100%; border:none; background:#ffffff;" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock" allow="pointer-lock; fullscreen; autoplay; camera; microphone" src="/api/proxy?url=${encodeURIComponent(cleanUrl)}"></iframe>
+        <iframe id="safari-real-frame" style="width:100%; height:100%; border:none; background:#ffffff;" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock" allow="pointer-lock; fullscreen; autoplay; camera; microphone" src="${frameSrc}"></iframe>
       `;
     }, 400);
   }
@@ -2106,10 +2115,10 @@ const iconLucideMap = {
 };
 
 const iconImagePath = {
-  paint: 'assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/apps/gnome-paint.ico',
-  calendar: 'assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/apps/calendar.ico',
-  timer: 'assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/apps/add-times.ico',
-  camera: 'assets/macOS 26 Tahoe Icons Resources/Extra Resources Package/Icons Pack/apps/accessories-camera.ico'
+  paint: 'assets/icons/Extra Resources Package/Icons Pack/apps/gnome-paint.ico',
+  calendar: 'assets/icons/Extra Resources Package/Icons Pack/apps/calendar.ico',
+  timer: 'assets/icons/Extra Resources Package/Icons Pack/apps/add-times.ico',
+  camera: 'assets/icons/Extra Resources Package/Icons Pack/apps/accessories-camera.ico'
 };
 
 export function addDockIcon(appId) {

@@ -755,10 +755,11 @@ body {
   display: flex;
   flex-direction: column;
   flex-wrap: wrap;
-  gap: 24px;
+  gap: 15px;
   align-content: flex-start;
-  height: 80%;
+  height: calc(100vh - 120px);
   width: max-content;
+  padding: 10px;
 }
 
 .desktop-icon {
